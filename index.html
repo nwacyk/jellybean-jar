@@ -391,9 +391,10 @@ button{color:var(--onacc)}
  background:linear-gradient(var(--card),var(--card)) padding-box,repeating-linear-gradient(45deg,#c8102e 0 11px,#fff 11px 22px) border-box;box-shadow:0 12px 26px rgba(0,0,0,.35)}
 [data-skin=xmas] .jarbox{border-radius:160px 160px 22px 22px}
 [data-skin=xmas] .jarbox{border-radius:160px 160px 10px 10px;background:linear-gradient(var(--card),var(--card)) padding-box,
- repeating-linear-gradient(90deg,#c8102e 0 var(--sw,10px),#fff var(--sw,10px) calc(2*var(--sw,10px))) 0 100%/100% 10px no-repeat border-box,
- repeating-linear-gradient(180deg,#fff 0 var(--sw,10px),#c8102e var(--sw,10px) calc(2*var(--sw,10px))) 0 160px/10px calc(100% - 170px) no-repeat border-box,
- repeating-linear-gradient(180deg,#c8102e 0 var(--sw,10px),#fff var(--sw,10px) calc(2*var(--sw,10px))) 100% 160px/10px calc(100% - 170px) no-repeat border-box,
+ linear-gradient(#c8102e,#c8102e) 0 100%/10px 10px no-repeat border-box,linear-gradient(#c8102e,#c8102e) 100% 100%/10px 10px no-repeat border-box,
+ repeating-linear-gradient(90deg,#fff 0 var(--sb,10px),#c8102e var(--sb,10px) calc(2*var(--sb,10px))) 10px 100%/calc(100% - 20px) 10px no-repeat border-box,
+ repeating-linear-gradient(180deg,#fff 0 var(--sl,10px),#c8102e var(--sl,10px) calc(2*var(--sl,10px))) 0 160px/10px calc(100% - 170px) no-repeat border-box,
+ repeating-linear-gradient(180deg,#c8102e 0 var(--sr,10px),#fff var(--sr,10px) calc(2*var(--sr,10px))) 100% 160px/10px calc(100% - 170px) no-repeat border-box,
  repeating-conic-gradient(from 0deg at 50% 160px,#c8102e 0 3deg,#fff 3deg 6deg) border-box}
 [data-skin=xmas] button:not(.mitem,.skin,.burger,.x,.mini,.linkbtn,.unitbtn,.units button,.switch,.mback){border-radius:14px;box-shadow:inset 0 -4px 0 rgba(0,0,0,.2),0 0 0 2px #e0a526}
 [data-skin=xmas] .units,[data-skin=xmas] .burger{border-color:#e0a526;background:var(--card)}
@@ -1055,7 +1056,10 @@ function fromMini(box){const m=$('mini').getBoundingClientRect(),r=box.getBoundi
 // Carnival marquee bulbs: drawn once each and spaced evenly so the corners never double up
 function paintBulbs(){const jb=$('jarbox');if(!jb)return;let L=jb.querySelector('.bulbs');
   // Christmas: straight stripe width matches the arch's radial stripes (3° wedges) where they meet
-  if(jb.offsetWidth)jb.style.setProperty('--sw',((jb.offsetWidth/2-3.5)*Math.PI/60).toFixed(2)+'px');
+  // and every straight run ends on white next to a solid red corner, so both bottom corners look the same
+  if(jb.offsetWidth){const W=jb.offsetWidth,H=jb.offsetHeight,sw=(W/2-3.5)*Math.PI/60,Hs=H-170,Wb=W-20;
+    const fit=(len,odd)=>{let n=Math.max(1,Math.round(len/sw));if((n%2===1)!==odd)n+=(len/sw>n?1:-1)||1;if(n<1)n=odd?1:2;return(len/n).toFixed(2)+'px'};
+    jb.style.setProperty('--sl',fit(Hs,true));jb.style.setProperty('--sr',fit(Hs,false));jb.style.setProperty('--sb',fit(Wb,true))}
   if(document.documentElement.dataset.skin!=='carnival'||jb.classList.contains('floating')){if(L)L.innerHTML='';return}
   if(!L){L=document.createElement('div');L.className='bulbs';L.setAttribute('aria-hidden','true');jb.prepend(L)}
   const W=jb.clientWidth,H=jb.clientHeight;if(!W||!H)return;const m=13,gap=25,pts=[];
