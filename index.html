@@ -439,6 +439,7 @@ body.filling .wrap{z-index:auto}
         <button type="button" class="mback" id="setback"><span aria-hidden="true">‹</span> Settings</button>
         <div class="setrow"><span>Appearance</span><div class="units seg" role="group" aria-label="Appearance"><button type="button" data-cm="auto" aria-label="Automatic" title="Automatic"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 3.5a8.5 8.5 0 0 1 0 17z" fill="currentColor" stroke="none"/></svg></button><button type="button" data-cm="light" aria-label="Light" title="Light"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.6 1.6M17.1 17.1l1.6 1.6M5.3 18.7l1.6-1.6M17.1 6.9l1.6-1.6"/></svg></button><button type="button" data-cm="dark" aria-label="Dark" title="Dark"><svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"/></svg></button></div></div>
         <div class="setrow"><span>Extreme units<small>Furlongs, fathoms, barleycorns… Hides the unit switch.</small></span><button type="button" class="switch" id="xtoggle" role="switch" aria-checked="false" aria-label="Extreme units"><i></i></button></div>
+        <div class="setrow"><span>Shake to shake<small id="shakenote">Shake your phone to jostle the beans. Asks for motion access.</small></span><button type="button" class="switch" id="stoggle" role="switch" aria-checked="false" aria-label="Shake to shake"><i></i></button></div>
         <hr>
         <p class="mlabel">Theme</p>
         <div class="skins">
@@ -725,6 +726,7 @@ const hadPref=units==='metric'||units==='imperial';
 if(!hadPref)units=/-us$/i.test(navigator.language||'')?'imperial':'metric';
 // Units: 'metric' / 'imperial' from the switch, or 'extreme' (old units) from Settings
 let extreme=false;try{extreme=localStorage.getItem('jellybean-jar-extreme')==='1'}catch(e){}
+let shakeOn=false;try{shakeOn=localStorage.getItem('jellybean-jar-shake')==='1'}catch(e){}
 const curUnit=()=>extreme?'extreme':units;
 const pickU=(q,u)=>q[u]||(u==='extreme'?q.imperial:null)||{};
 const Q=i=>{const q=qs[i];if(q.special)return{...q,a:beanAnswer()};return{...q,...pickU(q,state.u[i]||curUnit())}};
@@ -1198,7 +1200,7 @@ $('curve').textContent=[[1,'exact'],[1.05,'5% off'],[1.1,'10% off'],[1.5,'1.5\u0
 $('bonus').textContent=BONUS;
 // ---------- Settings ----------
 let cmode='auto';try{cmode=localStorage.getItem('jellybean-jar-colors')||'auto'}catch(e){}
-function paintSettings(){document.querySelectorAll('[data-cm]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cm===cmode));$('xtoggle').setAttribute('aria-checked',String(extreme))}
+function paintSettings(){document.querySelectorAll('[data-cm]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cm===cmode));$('xtoggle').setAttribute('aria-checked',String(extreme));$('stoggle').setAttribute('aria-checked',String(shakeOn))}
 document.querySelectorAll('[data-cm]').forEach(b=>b.onclick=e=>{e.stopPropagation();cmode=b.dataset.cm;try{localStorage.setItem('jellybean-jar-colors',cmode)}catch(err){}
   const R=document.documentElement;if(cmode==='auto'){if(window.__vt)R.setAttribute('data-theme',window.__vt);else R.removeAttribute('data-theme')}else R.setAttribute('data-theme',cmode);paintSettings()});
 $('xtoggle').onclick=e=>{e.stopPropagation();extreme=!extreme;try{localStorage.setItem('jellybean-jar-extreme',extreme?'1':'0')}catch(err){}paintSettings();unitsChanged()};
@@ -1242,13 +1244,26 @@ function shake(){
   jar.querySelectorAll('.bean .pos').forEach((g,i)=>{slots[i].rot=(slots[i].rot+Math.round((r()-.5)*90)+360)%360;g.style.transform=beanPos(i,slots[i].rot).slice(10)});
   setTimeout(()=>{jar.classList.remove('wobble');jar.querySelectorAll('.bean').forEach(b=>b.classList.remove('jostle'));shaking=false},reduce?50:900);
 }
-$('jar').addEventListener('click',()=>{if(fill.on)return finishFill();shake();askMotion()});
+$('jar').addEventListener('click',()=>{if(fill.on)return finishFill();shake()});
 $('jar').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();shake()}});
-// Real phone shaking, where the browser allows motion access (the Claude viewer blocks it; a normal website won't)
-let motionAsked=false,lastShake=0;
-function askMotion(){if(motionAsked)return;motionAsked=true;
-  try{if(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function')DeviceMotionEvent.requestPermission().catch(()=>{})}catch(e){}}
-window.addEventListener('devicemotion',e=>{const a=e.accelerationIncludingGravity||e.acceleration;if(!a)return;
+// Real phone shaking: off by default, turned on in Settings, which is the only place that asks for motion access
+// (the Claude viewer blocks motion; a normal website doesn't)
+let lastShake=0;
+const needsMotionAsk=()=>!!(window.DeviceMotionEvent&&typeof DeviceMotionEvent.requestPermission==='function');
+async function askMotion(){if(!needsMotionAsk())return 'granted';
+  try{const r=await DeviceMotionEvent.requestPermission();
+    try{if(window.DeviceOrientationEvent&&typeof DeviceOrientationEvent.requestPermission==='function')await DeviceOrientationEvent.requestPermission()}catch(e){}
+    return r}catch(e){return 'denied'}}
+const SHAKE_NOTE='Shake your phone to jostle the beans. Asks for motion access.';
+function setShake(on,note){shakeOn=on;try{localStorage.setItem('jellybean-jar-shake',on?'1':'0')}catch(e){}$('shakenote').textContent=note||SHAKE_NOTE;paintSettings()}
+$('stoggle').onclick=async e=>{e.stopPropagation();
+  if(shakeOn)return setShake(false);
+  const r=await askMotion();
+  if(r==='granted')setShake(true);else setShake(false,'Motion access wasn’t allowed. You can change this in your browser’s settings.')};
+// iPhone may forget the permission between visits: if shaking is on, re-check quietly on the first tap anywhere
+// (no prompt appears when it's still allowed)
+if(shakeOn&&needsMotionAsk())document.addEventListener('pointerup',()=>{DeviceMotionEvent.requestPermission().catch(()=>{})},{once:true,capture:true});
+window.addEventListener('devicemotion',e=>{if(!shakeOn)return;const a=e.accelerationIncludingGravity||e.acceleration;if(!a)return;
   const m=Math.hypot(a.x||0,a.y||0,a.z||0);const now=Date.now();
   if(m>24&&now-lastShake>900){lastShake=now;shake()}});
 
