@@ -686,7 +686,7 @@ const QTYPES=[['year',q=>q.y],['pop',/population|How many people live/i],['fit',
  ['life',/^How old|How long (can|does) .* live/i],['music',/studio album|albums|songs/i],['words',/How many words/i],['species',/species/i],['planetyear',/Earth (days|years)/i],['teams',/teams/i]];
 const qtCache=new Map();
 function qType(q){if(qtCache.has(q))return qtCache.get(q);let r=null;for(const[k,t]of QTYPES){if(typeof t==='function'?t(q):t.test(q.q)){r=k;break}}qtCache.set(q,r);return r}
-const REROLLS={5:1}; // Dec 5, 2026 was rerolled once
+const REROLLS={5:2}; // Dec 5, 2026 was rerolled twice
 const TYPES_FROM=4; // days before this (Dec 1-3, 2026) keep the lineup they were played with; Dec 4 was rerolled
 // From TYPES_FROM on, every jar has exactly one year question (in an easy or a medium slot, in proportion to how many
 // each tier has), and year / non-year questions rotate as separate pools so neither runs out faster than the other.
@@ -723,7 +723,7 @@ const qs=dailySet(Math.max(1,day));
 qs.push({q:'How many jellybeans are in your jar right now?',special:'beans',tier:'bonus',u:'beans'});
 const secsFor=i=>qs[i]&&qs[i].special?BEANQ_SECONDS:SECONDS;
 // One-time score reset (Dec 5, 2026): clears every saved daily, practice, test and endless game on each device. Settings are kept.
-try{const RESET_ID='2026-12-05';if(localStorage.getItem('jellybean-jar-reset')!==RESET_ID){
+try{const RESET_ID='2026-12-05b';if(localStorage.getItem('jellybean-jar-reset')!==RESET_ID){
   for(const k of Object.keys(localStorage))if(/^jellybean-jar-(v2-|practice-|test-|endless$)/.test(k))localStorage.removeItem(k);
   localStorage.setItem('jellybean-jar-reset',RESET_ID)}}catch(e){}
 const KEY=PRAC&&PRAC.day?'jellybean-jar-practice-'+PRAC.day:TESTDAY?'jellybean-jar-test-'+TESTDAY:'jellybean-jar-v2-'+today.getFullYear()+'-'+(today.getMonth()+1)+'-'+today.getDate()+(day===4&&!PRAC&&!TESTDAY?'-reroll':''); // Dec 4 was rerolled: start it fresh
