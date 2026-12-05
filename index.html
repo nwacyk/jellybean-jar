@@ -653,7 +653,7 @@ const MAXPTS=LINEUP.reduce((s,t)=>s+tierMax(t),0)+BEANQ_MAX;
 // ---------- Today ----------
 const now=new Date();const today=new Date(now.getFullYear(),now.getMonth(),now.getDate());
 const EPOCH=new Date(2026,11,1);   // question rotation start (keep fixed)
-const LAUNCH=new Date(2026,11,3);  // the day shown as Jar #1
+const LAUNCH=new Date(2026,11,5);  // the day shown as Jar #1 (only the number; questions and jars still follow EPOCH)
 // TESTING: a random day picked from the menu replaces today's questions, jar, label and bean size
 // PRACTICE: {setup:true} while choosing a jar, then {day, kind} for a random practice game
 const PRAC=(()=>{try{const p=JSON.parse(localStorage.getItem('jellybean-jar-practice'));return p&&(p.setup||p.day)?p:null}catch(e){return null}})();
