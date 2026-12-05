@@ -686,6 +686,7 @@ const QTYPES=[['year',q=>q.y],['pop',/population|How many people live/i],['fit',
  ['life',/^How old|How long (can|does) .* live/i],['music',/studio album|albums|songs/i],['words',/How many words/i],['species',/species/i],['planetyear',/Earth (days|years)/i],['teams',/teams/i]];
 const qtCache=new Map();
 function qType(q){if(qtCache.has(q))return qtCache.get(q);let r=null;for(const[k,t]of QTYPES){if(typeof t==='function'?t(q):t.test(q.q)){r=k;break}}qtCache.set(q,r);return r}
+const REROLLS={5:1}; // Dec 5, 2026 was rerolled once
 const TYPES_FROM=4; // days before this (Dec 1-3, 2026) keep the lineup they were played with; Dec 4 was rerolled
 // From TYPES_FROM on, every jar has exactly one year question (in an easy or a medium slot, in proportion to how many
 // each tier has), and year / non-year questions rotate as separate pools so neither runs out faster than the other.
@@ -705,7 +706,7 @@ function dailySet(d){
   const early=new Set();for(let k=1;k<=4;k++)for(const q of oldSet(k))early.add(q.q); // seen Dec 1-4 (incl. Dec 4 before its reroll): wait for the next pass
   const ptr={},defer={};let out=[];
   const next=key=>{for(;;){const pos=ptr[key]++,q=subPick(key,pos);if(!q.x&&(pos>=SUB[key].length||!early.has(q.q)))return q}};
-  for(let k=TYPES_FROM;k<=d;k++){
+  for(let k=TYPES_FROM;k<=d;k++)for(let rr=0;rr<=(REROLLS[k]||0);rr++){ // a rerolled day draws a fresh lineup; the one it replaced is used up
     const types=new Set(['year']),yt=yearTier(k);let yearDone=false;out=[];
     for(const t of LINEUP){
       let pick;
@@ -721,6 +722,10 @@ function dailySet(d){
 const qs=dailySet(Math.max(1,day));
 qs.push({q:'How many jellybeans are in your jar right now?',special:'beans',tier:'bonus',u:'beans'});
 const secsFor=i=>qs[i]&&qs[i].special?BEANQ_SECONDS:SECONDS;
+// One-time score reset (Dec 5, 2026): clears every saved daily, practice, test and endless game on each device. Settings are kept.
+try{const RESET_ID='2026-12-05';if(localStorage.getItem('jellybean-jar-reset')!==RESET_ID){
+  for(const k of Object.keys(localStorage))if(/^jellybean-jar-(v2-|practice-|test-|endless$)/.test(k))localStorage.removeItem(k);
+  localStorage.setItem('jellybean-jar-reset',RESET_ID)}}catch(e){}
 const KEY=PRAC&&PRAC.day?'jellybean-jar-practice-'+PRAC.day:TESTDAY?'jellybean-jar-test-'+TESTDAY:'jellybean-jar-v2-'+today.getFullYear()+'-'+(today.getMonth()+1)+'-'+today.getDate()+(day===4&&!PRAC&&!TESTDAY?'-reroll':''); // Dec 4 was rerolled: start it fresh
 let state={i:0,g:[],t:[],u:[],r:[]};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.g)&&Array.isArray(s.t)){state=s;state.u=state.u||[];state.r=state.r||[]}}catch(e){}
