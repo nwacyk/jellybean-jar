@@ -79,6 +79,8 @@ h1{font-family:var(--fl);font-size:clamp(34px,6vw,48px);line-height:1.05;margin:
 .picks button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:84px;padding:10px 6px;font-size:20px}
 .picks small{font:700 13px var(--fb);opacity:.9}
 .p-easy{background:var(--lime)}.p-medium{background:var(--tang)}.p-hard{background:var(--cherry)}
+.picks .p-jar{grid-column:1/-1;background:var(--cherry);background:linear-gradient(90deg,var(--lime),var(--tang),var(--cherry))}
+.jscore{text-align:center;margin:10px 0 0;color:var(--soft);font-weight:700}.jscore b{font-size:22px;color:var(--ink)}
 .rank{margin:18px 0 10px;background:var(--cherry);color:#fff;border-radius:18px;padding:14px 18px}
 .rank small{display:block;font-weight:700;opacity:.85;font-size:13px}.rank b{font:700 clamp(22px,4vw,28px)/1.15 var(--fh)}
 .ladder{list-style:none;margin:0;padding:0;font-size:14px;color:var(--soft)}
@@ -429,7 +431,7 @@ body.filling .wrap{z-index:auto}
         <p class="mlabel">Mode</p>
         <button type="button" class="mitem" data-mode="daily"><span class="mt">Daily jar</span><small>6 timed questions, new every day</small></button>
         <button type="button" class="mitem" data-mode="endless"><span class="mt">Endless</span><small>No timer, build a streak</small></button>
-        <button type="button" class="mitem" id="pracbtn"><span class="mt">Practice</span><small>A random daily-style game, pick your jar</small></button>
+        <button type="button" class="mitem" id="pracbtn"><span class="mt">Practice</span><small>Random daily-style games, or Jar mode</small></button>
         <hr>
         <button type="button" class="mitem more" id="setbtn"><span class="mt">Settings</span><small>Appearance, theme, extreme units</small></button>
         <hr>
@@ -661,6 +663,8 @@ const LAUNCH=new Date(2026,11,5);  // the day shown as Jar #1 (only the number; 
 // PRACTICE: {setup:true} while choosing a jar, then {day, kind} for a random practice game
 const PRAC=(()=>{try{const p=JSON.parse(localStorage.getItem('jellybean-jar-practice'));return p&&(p.setup||p.day)?p:null}catch(e){return null}})();
 const PKIND={normal:{label:'Normal',sub:'Classic jar shapes',k:'normal'},hard:{label:'Hard',sub:'Triangles, trapezoids, hexagons',k:'odd'},funky:{label:'Funky',sub:'Honey bears, flasks, S-curves',k:'weird'}};
+const JARMODE=!!(PRAC&&PRAC.jar); // jar-only practice: just the final bean-count question, a new random jar each round
+const newJar=st=>setPrac({jar:true,day:2000+Math.floor(Math.random()*20000),kind:['normal','hard','funky'][Math.floor(Math.random()*3)],u:+(.06+Math.random()*.94).toFixed(3),st:st||{n:0,pts:0,ex:0}});
 const setPrac=v=>{try{if(v)localStorage.setItem('jellybean-jar-practice',JSON.stringify(v));else localStorage.removeItem('jellybean-jar-practice');localStorage.setItem('jellybean-jar-mode','daily')}catch(e){}location.reload()};
 const TESTDAY=0;
 const jarNo=TESTDAY||Math.max(1,Math.round((today-LAUNCH)/864e5)+1);
@@ -719,7 +723,7 @@ function dailySet(d){
       out.push({...pick,tier:t})}
   }
   return out}
-const qs=dailySet(Math.max(1,day));
+const qs=JARMODE?[]:dailySet(Math.max(1,day));
 qs.push({q:'How many jellybeans are in your jar right now?',special:'beans',tier:'bonus',u:'beans'});
 const secsFor=i=>qs[i]&&qs[i].special?BEANQ_SECONDS:SECONDS;
 // One-time score reset (Dec 5, 2026): clears every saved daily, practice, test and endless game on each device. Settings are kept.
@@ -740,7 +744,7 @@ const curUnit=()=>extreme?'extreme':units;
 const pickU=(q,u)=>q[u]||(u==='extreme'?q.imperial:null)||{};
 const Q=i=>{const q=qs[i];if(q.special)return{...q,a:beanAnswer()};return{...q,...pickU(q,state.u[i]||curUnit())}};
 // the bean question's answer: beans in the jar after the first five questions
-function beanAnswer(){let p=0;for(let i=0;i<qs.length-1;i++)if(state.g.length>i)p+=R(i).pts;return Math.min(slots.length,Math.floor(p/BEAN_VALUE))}
+function beanAnswer(){if(JARMODE)return jarBeans();let p=0;for(let i=0;i<qs.length-1;i++)if(state.g.length>i)p+=R(i).pts;return Math.min(slots.length,Math.floor(p/BEAN_VALUE))}
 const running=()=>state.i<qs.length&&state.t[state.i]&&state.g.length<=state.i;
 function paintUnits(){document.querySelectorAll('[data-u]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.u===units))}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-u],[data-flip]');if(!b)return;
@@ -754,7 +758,7 @@ function unitsChanged(){paintUnits();document.body.classList.toggle('extreme',ex
   render();
   if(typed!==null&&$('g')){$('g').value=typed;$('g').setSelectionRange(typed.length,typed.length)}}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(state))}catch(e){}};
-const dailyMeta=PRAC?(PRAC.day?'Practice \u00b7 '+PKIND[PRAC.kind].label+' jar':'Practice mode'):TESTDAY?'Test day #'+TESTDAY+' \u00b7 not today\u2019s jar':'Jar #'+jarNo+' \u00b7 '+today.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
+const dailyMeta=JARMODE?'Practice \u00b7 Jar only'+(PRAC.st&&PRAC.st.n?` \u00b7 avg ${(PRAC.st.pts/PRAC.st.n).toFixed(1)}/10 over ${PRAC.st.n} jar${PRAC.st.n===1?'':'s'}`:''):PRAC?(PRAC.day?'Practice \u00b7 '+PKIND[PRAC.kind].label+' jar':'Practice mode'):TESTDAY?'Test day #'+TESTDAY+' \u00b7 not today\u2019s jar':'Jar #'+jarNo+' \u00b7 '+today.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'});
 
 // ---------- Endless mode ----------
 const STREAK_AT=20; // within this % (or inside a range) counts toward the streak
@@ -996,7 +1000,8 @@ function shownIn(q,askedU,g){const disp={...q,...pickU(q,curUnit())},asked={...q
   return{q:disp,g}}
 function D(i){return qs[i].special?{q:Q(i),g:state.g[i]}:shownIn(qs[i],state.u[i],state.g[i])}
 function totalPts(){return state.g.reduce((s,_,i)=>s+R(i).pts,0)}
-const jarPts=()=>mode==='endless'?(E.tier?E.pts:0):totalPts();
+const jarBeans=()=>Math.max(1,Math.min(slots.length,Math.round(PRAC.u*slots.length)));
+const jarPts=()=>mode==='endless'?(E.tier?E.pts:0):JARMODE?(jarBeans()+.5)*BEAN_VALUE:totalPts();
 const JAR=J.path;
 // drawJar(true) drops the new beans in (random fall, drift, spin, bounce) and returns how long that takes in ms
 function drawJar(anim=false){
@@ -1101,9 +1106,9 @@ $('dim').addEventListener('click',finishFill);
 
 // ---------- Card ----------
 let tmr=null;
-function steps(){return '<div class="steps">'+qs.map((_,i)=>`<i class="${i<state.g.length?'done':i===state.i?'now':''}"></i>`).join('')+'</div>'}
-function head(q){const T=TIERS[q.tier]||BONUS_TIER;return `<span class="tier t-${q.tier}">${q.special?'Final question':'Question '+(state.i+1)+' of '+qs.length} · ${T.label} · ${T.mult}×</span>`}
-function lockIn(v){clearInterval(tmr);if(state.g.length>state.i)return;record(v);render();fillJar();paintUnits()}
+function steps(){if(JARMODE)return '';return '<div class="steps">'+qs.map((_,i)=>`<i class="${i<state.g.length?'done':i===state.i?'now':''}"></i>`).join('')+'</div>'}
+function head(q){const T=TIERS[q.tier]||BONUS_TIER;if(JARMODE)return `<span class="tier t-bonus">Jar practice · Jar ${(PRAC.st&&PRAC.st.n||0)+1}</span>`;return `<span class="tier t-${q.tier}">${q.special?'Final question':'Question '+(state.i+1)+' of '+qs.length} · ${T.label} · ${T.mult}×</span>`}
+function lockIn(v){clearInterval(tmr);if(state.g.length>state.i)return;record(v);render();if(!JARMODE)fillJar();paintUnits()}
 function render(){renderInner();postFx()}
 let lastKey='';
 function screenKey(){if(mode==='endless')return `e|${E.tier}|${E.over}|${E.k}|${!!(E.cur&&E.cur.g!==undefined)}`;
@@ -1111,7 +1116,7 @@ function screenKey(){if(mode==='endless')return `e|${E.tier}|${E.over}|${E.k}|${
 function postFx(){const k=screenKey(),fresh=k!==lastKey;lastKey=k;const card=$('card');if(!fill.on)paintCount();
   $('jartitle').hidden=!(mode==='daily'&&state.i===0&&!state.t[0]);$('jartitle').textContent=PRAC?'Practice jar:':'Today\u2019s Jar:';
   document.body.classList.toggle('psetup',!!(PRAC&&PRAC.setup));
-  const last=qs.length-1,big=(PRAC&&PRAC.setup)?false:mode==='endless'?(!E.tier||E.over):(state.i>=qs.length||(state.i===0&&!state.t[0]&&!state.g.length)||(state.i===last&&!state.t[last]&&state.g.length<=last));
+  const last=qs.length-1,big=(PRAC&&PRAC.setup)?false:mode==='endless'?(!E.tier||E.over):(state.i>=qs.length||(state.i===0&&!state.t[0]&&!state.g.length)||(state.i===last&&!state.t[last]&&state.g.length<=last)||(JARMODE&&state.g.length>0));
   if(!$('jarbox')||!$('jarbox').classList.contains('floating'))document.body.classList.toggle('nojar',!big);
   const asking=!!$('g');document.body.classList.toggle('asking',asking);
   if(asking&&fresh)requestAnimationFrame(()=>{const r=document.querySelector('.hrow').getBoundingClientRect();window.scrollTo({top:Math.max(0,r.top+scrollY-10),behavior:'instant'})});
@@ -1126,17 +1131,18 @@ function renderInner(){
   if(mode==='endless')return renderEndless();
   if(PRAC&&PRAC.setup){$('meta').textContent='Practice mode';
     $('card').innerHTML=`<span class="tier t-bonus">Practice</span><h2 style="margin-top:10px">Pick a jar</h2>
-    <p class="lead">A full daily-style game with random questions. It doesn\u2019t touch today\u2019s jar.</p>
-    <div class="picks">${Object.keys(PKIND).map((k,i)=>`<button type="button" class="${['p-easy','p-medium','p-hard'][i]}" data-pk="${k}">${PKIND[k].label}<small>${PKIND[k].sub}</small></button>`).join('')}</div>
+    <p class="lead">Pick a jar for a full daily-style game with random questions, or Jar mode to practise just the bean count. None of it touches today\u2019s jar.</p>
+    <div class="picks">${Object.keys(PKIND).map((k,i)=>`<button type="button" class="${['p-easy','p-medium','p-hard'][i]}" data-pk="${k}">${PKIND[k].label}<small>${PKIND[k].sub}</small></button>`).join('')}
+    <button type="button" class="p-jar" data-pk="jar">Jar&nbsp;mode<small>Just the bean count, random jars</small></button></div>
     <div class="actions" style="margin-top:14px"><button type="button" class="ghost" id="pback">Back to today\u2019s jar</button></div>`;
-    document.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>setPrac({day:2000+Math.floor(Math.random()*20000),kind:b.dataset.pk}));
+    document.querySelectorAll('[data-pk]').forEach(b=>b.onclick=()=>b.dataset.pk==='jar'?newJar():setPrac({day:2000+Math.floor(Math.random()*20000),kind:b.dataset.pk}));
     $('pback').onclick=()=>setPrac(null);return}
   $('meta').textContent=dailyMeta;
   if(state.i>=qs.length)return renderEnd();
   let q=Q(state.i);const answered=state.g.length>state.i;
   if(!answered&&!state.t[state.i]){ // not started yet: ready screen so the clock isn't running unseen
-    const pick=state.i===0&&!hadPref&&!state.g.length&&!extreme;
-    $('card').innerHTML=steps()+`<div class="top">${head(q)}</div><div class="start">${pick?`<p>Pick your units first. You can switch any time with the switch up top.</p><div class="units big-pick" role="group" aria-label="Units"><button type="button" data-u="metric">Metric</button><button type="button" data-u="imperial">Imperial</button></div><br>`:''}<p>${q.special?'Last one! Count the beans in your jar.':''} You'll have ${secsFor(state.i)} seconds to read and answer.</p><button id="begin" type="button">${state.i===0?'Start':'Show question'}</button></div>`;
+    const pick=state.i===0&&!hadPref&&!state.g.length&&!extreme&&!JARMODE;
+    $('card').innerHTML=steps()+`<div class="top">${head(q)}</div><div class="start">${pick?`<p>Pick your units first. You can switch any time with the switch up top.</p><div class="units big-pick" role="group" aria-label="Units"><button type="button" data-u="metric">Metric</button><button type="button" data-u="imperial">Imperial</button></div><br>`:''}<p>${q.special?(JARMODE?'Count the beans in this jar.':'Last one! Count the beans in your jar.'):''} You'll have ${secsFor(state.i)} seconds to read and answer.</p><button id="begin" type="button">${state.i===0?'Start':'Show question'}</button></div>`;
     paintUnits();
     $('begin').onclick=()=>{try{localStorage.setItem('jellybean-jar-units',units)}catch(e){}
       const go=()=>{state.t[state.i]=Date.now();state.u[state.i]=curUnit();save();render()};
@@ -1170,8 +1176,11 @@ function renderInner(){
     <div class="nums"><div><small>Your guess</small><b>${miss?'Time’s up':fmtQ(q,g)}</b></div><div><small>${rg?'Estimated range':'Answer'}</small><b>${ansText(q)}${q.u?' <span style="font-size:14px;color:var(--soft)">'+esc(q.u)+'</span>':''}</b></div></div>
   <div class="verdict pop${r.exact||r.inRange?' good':''}"${r.exact||r.inRange||(typeof c!=='undefined'&&c.sm>1)?' data-burst':''}>${verdict(r,miss,rg)}</div>
     <div class="meter" aria-hidden="true"><i data-w="${pct.toFixed(1)}%"></i></div>
-    <button id="next" type="button">${state.i===qs.length-1?'See my jar':'Next question'}</button></div>`;
-    $('next').onclick=()=>{state.i++;save();render()};$('next').focus({preventScroll:true});
+    ${JARMODE?`<p class="jscore"><b>${r.pts}</b> / ${BEANQ_MAX} points</p>`:''}
+    <button id="next" type="button">${JARMODE?'Next jar':state.i===qs.length-1?'See my jar':'Next question'}</button>${JARMODE?'<div class="actions" style="margin-top:10px"><button type="button" class="ghost" id="pexit">Back to today\u2019s jar</button></div>':''}</div>`;
+    $('next').onclick=JARMODE?()=>{const st={...(PRAC.st||{n:0,pts:0,ex:0})};st.n++;st.pts+=r.pts;if(r.exact)st.ex++;try{localStorage.removeItem(KEY)}catch(e){}newJar(st)}:()=>{state.i++;save();render()};
+    if(JARMODE)$('pexit').onclick=()=>{try{localStorage.removeItem(KEY)}catch(e){}setPrac(null)};
+    $('next').focus({preventScroll:true});
   }
 }
 // Final ranks for the daily jar, by total beans (out of MAXPTS). min = beans needed.
